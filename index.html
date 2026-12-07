@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Дебютная лаборатория — 10 популярных дебютов</title>
-  <meta name="description" content="Интерактивная шахматная доска и 10 самых популярных дебютов за белых и чёрных.">
+  <title>Дебютная лаборатория — полная база ECO</title>
+  <meta name="description" content="3865 дебютов и вариантов классификации ECO с интерактивной шахматной доской, поиском и фильтром по томам A–E.">
   <meta name="theme-color" content="#0b0e12">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0e12'/%3E%3Ctext x='32' y='47' font-size='42' text-anchor='middle' fill='%23d8a657'%3E%E2%99%9E%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css">
@@ -19,19 +19,43 @@
           <h1>Дебютная лаборатория</h1>
         </div>
       </div>
-      <p class="hero-note">10 самых популярных дебютов за белых и чёрных. Выбирайте линию, листайте ходы или играйте прямо на доске.</p>
+      <p class="hero-note">Полная база ECO: 3865 дебютов и вариантов за белых и чёрных. Ищите по названию или коду, фильтруйте по томам A–E и загружайте любую линию на доску.</p>
     </header>
 
     <main class="layout">
-      <aside class="openings-panel" aria-label="Список дебютов">
-        <div class="tabs" role="tablist" aria-label="Сторона">
-          <button class="tab is-active" id="tabWhite" type="button" role="tab" aria-selected="true" aria-controls="openingList" data-side="white">За белых</button>
-          <button class="tab" id="tabBlack" type="button" role="tab" aria-selected="false" aria-controls="openingList" data-side="black">За чёрных</button>
+      <aside class="openings-panel" aria-label="База дебютов ECO">
+        <div class="search-wrap">
+          <label class="search-label" for="openingSearch">Поиск по базе</label>
+          <div class="search-field">
+            <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M15.5 15.5 21 21"></path></svg>
+            <input class="search-input" id="openingSearch" type="search" placeholder="Например: B20, Sicilian, гамбит" autocomplete="off" spellcheck="false">
+            <button class="search-clear" id="searchClear" type="button" aria-label="Очистить поиск" hidden>&times;</button>
+          </div>
         </div>
 
-        <div class="opening-list" id="openingList" role="tabpanel"></div>
+        <div class="volume-filter" id="volumeFilter" role="group" aria-label="Том ECO">
+          <button class="volume-btn is-active" type="button" data-volume="all" aria-pressed="true">Все</button>
+          <button class="volume-btn" type="button" data-volume="A" aria-pressed="false">A</button>
+          <button class="volume-btn" type="button" data-volume="B" aria-pressed="false">B</button>
+          <button class="volume-btn" type="button" data-volume="C" aria-pressed="false">C</button>
+          <button class="volume-btn" type="button" data-volume="D" aria-pressed="false">D</button>
+          <button class="volume-btn" type="button" data-volume="E" aria-pressed="false">E</button>
+        </div>
 
-        <p class="legend">Подборка отражает условную популярность на онлайн-платформах и в турнирной практике. Порядок зависит от уровня игроков.</p>
+        <div class="list-meta">
+          <span id="resultCount">Загрузка базы…</span>
+          <span id="pageInfo"></span>
+        </div>
+
+        <div class="opening-list" id="openingList" aria-live="polite"></div>
+
+        <div class="pagination">
+          <button class="page-btn" id="prevPage" type="button" aria-label="Предыдущая страница" disabled>&larr;</button>
+          <span class="page-label" id="pageLabel">1 / 1</span>
+          <button class="page-btn" id="nextPage" type="button" aria-label="Следующая страница" disabled>&rarr;</button>
+        </div>
+
+        <p class="legend">Источник: открытая база Lichess ECO (CC0). Названия переведены на русский, английский оригинал показан в карточке дебюта.</p>
       </aside>
 
       <section class="workspace">
@@ -90,13 +114,15 @@
 
         <div class="info-column">
           <div class="opening-head">
-            <p class="eyebrow" id="openingSide">Дебют за белых</p>
-            <h2 id="openingName">Итальянская партия</h2>
+            <p class="eyebrow" id="openingSide">Классификация ECO</p>
+            <h2 id="openingName">Загрузка базы…</h2>
             <div class="meta">
-              <span class="chip" id="openingEco">C50</span>
-              <span class="chip ghost" id="openingKey">1.e4</span>
+              <span class="chip" id="openingEco">—</span>
+              <span class="chip ghost" id="openingKey"></span>
+              <span class="chip ghost" id="openingPlies"></span>
             </div>
-            <p class="idea" id="openingIdea"></p>
+            <p class="original-name" id="openingOriginal"></p>
+            <p class="idea" id="openingIdea">Подождите, загружается база дебютов.</p>
           </div>
 
           <div class="moves-block">
@@ -117,12 +143,11 @@
     <footer class="footer">
       <span>Дебютная лаборатория</span>
       <span class="footer-sep" aria-hidden="true"></span>
-      <span>Правила, превращение и шах считаются движком в браузере</span>
+      <span>База Lichess ECO, 3865 линий • движок правил работает в браузере</span>
     </footer>
   </div>
 
   <script src="chess.js"></script>
-  <script src="openings.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

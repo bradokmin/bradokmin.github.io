@@ -2,9 +2,9 @@
   'use strict';
 
   var C = globalThis.ChessCore;
-  var OPENINGS = globalThis.OPENINGS;
-  if (!C || !OPENINGS) return;
+  if (!C) return;
 
+  var PER_PAGE = 50;
   var GLYPHS = { K: '\u265A', Q: '\u265B', R: '\u265C', B: '\u265D', N: '\u265E', P: '\u265F' };
   var PIECE_NAMES = { P: 'пешка', N: 'конь', B: 'слон', R: 'ладья', Q: 'ферзь', K: 'король' };
   var PIECE_GENDER = { P: 'f', N: 'm', B: 'm', R: 'f', Q: 'm', K: 'm' };
@@ -14,11 +14,21 @@
   var el = {
     board: document.getElementById('board'),
     openingList: document.getElementById('openingList'),
-    tabs: Array.prototype.slice.call(document.querySelectorAll('.tab')),
+    search: document.getElementById('openingSearch'),
+    searchClear: document.getElementById('searchClear'),
+    volumeFilter: document.getElementById('volumeFilter'),
+    volumeButtons: Array.prototype.slice.call(document.querySelectorAll('.volume-btn')),
+    resultCount: document.getElementById('resultCount'),
+    pageInfo: document.getElementById('pageInfo'),
+    pageLabel: document.getElementById('pageLabel'),
+    prevPage: document.getElementById('prevPage'),
+    nextPage: document.getElementById('nextPage'),
     openingSide: document.getElementById('openingSide'),
     openingName: document.getElementById('openingName'),
     openingEco: document.getElementById('openingEco'),
     openingKey: document.getElementById('openingKey'),
+    openingPlies: document.getElementById('openingPlies'),
+    openingOriginal: document.getElementById('openingOriginal'),
     openingIdea: document.getElementById('openingIdea'),
     moveList: document.getElementById('moveList'),
     moveScroll: document.getElementById('moveScroll'),
@@ -39,8 +49,13 @@
   };
 
   var ui = {
-    side: 'white',
+    all: [],
+    filtered: [],
+    dataReady: false,
     activeId: null,
+    volume: 'all',
+    query: '',
+    page: 0,
     history: [{ state: C.newGame(), san: null, move: null }],
     current: 0,
     game: C.newGame(),
@@ -50,15 +65,44 @@
     pieceMoves: [],
     lastMove: null,
     promo: null,
-    timer: null
+    timer: null,
+    searchTimer: null
   };
 
-  function activeOpening() {
-    var list = OPENINGS[ui.side] || [];
-    for (var i = 0; i < list.length; i++) {
-      if (list[i].id === ui.activeId) return list[i];
+  function findOpening(id) {
+    for (var i = 0; i < ui.all.length; i++) {
+      if (ui.all[i].id === id) return ui.all[i];
     }
     return null;
+  }
+
+  function activeOpening() {
+    return findOpening(ui.activeId);
+  }
+
+  function normalizeForSearch(text) {
+    return String(text || '')
+      .toLowerCase()
+      .replace(/\u0451/g, '\u0435')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[\u2019']/g, '');
+  }
+
+  function pluralOpenings(count) {
+    var mod10 = count % 10;
+    var mod100 = count % 100;
+    if (mod10 === 1 && mod100 !== 11) return 'дебют';
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'дебюта';
+    return 'дебютов';
+  }
+
+  function pluralPlies(count) {
+    var mod10 = count % 10;
+    var mod100 = count % 100;
+    if (mod10 === 1 && mod100 !== 11) return count + ' полуход';
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return count + ' полухода';
+    return count + ' полуходов';
   }
 
   function formatLine(moves, plies) {
@@ -71,22 +115,83 @@
     return out.join(' ');
   }
 
-  function renderTabs() {
-    for (var i = 0; i < el.tabs.length; i++) {
-      var tab = el.tabs[i];
-      var active = tab.dataset.side === ui.side;
-      tab.classList.toggle('is-active', active);
-      tab.setAttribute('aria-selected', active ? 'true' : 'false');
-      if (active) el.openingList.setAttribute('aria-labelledby', tab.id);
+  function rebuildFilter() {
+    var query = normalizeForSearch(ui.query.trim());
+    var volume = ui.volume;
+
+    if (!query) {
+      ui.filtered = ui.all.filter(function (op) {
+        return volume === 'all' || op.volume === volume;
+      });
+      return;
+    }
+
+    var matched = [];
+    for (var i = 0; i < ui.all.length; i++) {
+      var op = ui.all[i];
+      if (volume !== 'all' && op.volume !== volume) continue;
+
+      var name = normalizeForSearch(op.name);
+      var nameEn = normalizeForSearch(op.nameEn);
+      var family = normalizeForSearch(op.family);
+      if (
+        name.indexOf(query) === -1 &&
+        nameEn.indexOf(query) === -1 &&
+        family.indexOf(query) === -1 &&
+        op.eco.toLowerCase().indexOf(query) === -1
+      ) continue;
+
+      var score = 4;
+      if (op.eco.toLowerCase() === query) score = 0;
+      else if (op.eco.toLowerCase().indexOf(query) === 0) score = 1;
+      else if (name.indexOf(query) === 0) score = 2;
+      else if (family.indexOf(query) === 0) score = 2;
+      else if (nameEn.indexOf(query) === 0) score = 3;
+      matched.push({ op: op, score: score });
+    }
+
+    matched.sort(function (a, b) {
+      if (a.score !== b.score) return a.score - b.score;
+      if (a.op.name.length !== b.op.name.length) return a.op.name.length - b.op.name.length;
+      return a.op.eco < b.op.eco ? -1 : (a.op.eco > b.op.eco ? 1 : 0);
+    });
+    ui.filtered = matched.map(function (item) { return item.op; });
+  }
+
+  function pageCount() {
+    return Math.max(1, Math.ceil(ui.filtered.length / PER_PAGE));
+  }
+
+  function renderVolumeButtons() {
+    for (var i = 0; i < el.volumeButtons.length; i++) {
+      var btn = el.volumeButtons[i];
+      var active = btn.dataset.volume === ui.volume;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     }
   }
 
   function renderList() {
-    var list = OPENINGS[ui.side] || [];
+    rebuildFilter();
+
+    var pages = pageCount();
+    if (ui.page >= pages) ui.page = pages - 1;
+    if (ui.page < 0) ui.page = 0;
+
+    var start = ui.page * PER_PAGE;
+    var slice = ui.filtered.slice(start, start + PER_PAGE);
     el.openingList.textContent = '';
 
-    for (var i = 0; i < list.length; i++) {
-      var op = list[i];
+    if (!slice.length) {
+      var empty = document.createElement('p');
+      empty.className = 'empty-list';
+      empty.textContent = 'Ничего не найдено. Попробуйте другое название, код ECO или том.';
+      el.openingList.appendChild(empty);
+      return;
+    }
+
+    for (var i = 0; i < slice.length; i++) {
+      var op = slice[i];
       var card = document.createElement('button');
       card.type = 'button';
       card.className = 'opening-card' + (op.id === ui.activeId ? ' is-active' : '');
@@ -94,7 +199,7 @@
 
       var rank = document.createElement('span');
       rank.className = 'card-rank';
-      rank.textContent = String(i + 1).padStart(2, '0');
+      rank.textContent = String(start + i + 1).padStart(2, '0');
 
       var main = document.createElement('span');
       main.className = 'card-main';
@@ -105,6 +210,7 @@
       var name = document.createElement('span');
       name.className = 'card-name';
       name.textContent = op.name;
+      name.title = op.name;
 
       var eco = document.createElement('span');
       eco.className = 'card-eco';
@@ -122,7 +228,7 @@
       card.appendChild(main);
       card.addEventListener('click', (function (opening) {
         return function () {
-          if (ui.activeId !== opening.id) loadOpening(opening.id);
+          if (ui.activeId !== opening.id) selectOpening(opening.id);
         };
       })(op));
 
@@ -130,37 +236,56 @@
     }
   }
 
+  function renderPagination() {
+    var total = ui.filtered.length;
+    var pages = pageCount();
+    var start = total ? ui.page * PER_PAGE + 1 : 0;
+    var finish = Math.min((ui.page + 1) * PER_PAGE, total);
+
+    el.resultCount.textContent = total + ' ' + pluralOpenings(total);
+    el.pageInfo.textContent = total ? start + '\u2013' + finish + ' из ' + total : '';
+    el.pageLabel.textContent = (ui.page + 1) + ' / ' + pages;
+    el.prevPage.disabled = ui.page <= 0;
+    el.nextPage.disabled = ui.page >= pages - 1;
+  }
+
   function renderOpeningHead() {
     var op = activeOpening();
     if (!op) return;
-    el.openingSide.textContent = ui.side === 'white' ? 'Дебют за белых' : 'Дебют за чёрных';
+    el.openingSide.textContent = 'Классификация ECO \u2022 том ' + op.volume;
     el.openingName.textContent = op.name;
     el.openingEco.textContent = op.eco;
     el.openingKey.textContent = op.key;
+    el.openingPlies.textContent = pluralPlies(op.moves.length);
+    el.openingOriginal.textContent = op.nameEn;
     el.openingIdea.textContent = op.idea;
   }
 
-  function loadOpening(id) {
+  function scrollActiveIntoView() {
+    var active = el.openingList.querySelector('.opening-card.is-active');
+    if (!active) return;
+    var list = el.openingList;
+    var top = active.offsetTop - list.offsetTop;
+    if (top < list.scrollTop || top + active.offsetHeight > list.scrollTop + list.clientHeight) {
+      list.scrollTop = Math.max(0, top - 4);
+    }
+  }
+
+  function selectOpening(id) {
     stopPlay();
     hidePromotion();
 
-    var op = null;
-    var list = OPENINGS[ui.side] || [];
-    for (var i = 0; i < list.length; i++) {
-      if (list[i].id === id) op = list[i];
-    }
-    if (!op) op = list[0];
+    var op = findOpening(id);
     if (!op) return;
 
     ui.activeId = op.id;
-
     var game = C.newGame();
     var history = [{ state: game, san: null, move: null }];
 
     for (var j = 0; j < op.moves.length; j++) {
       var move = C.moveFromSAN(game, op.moves[j]);
       if (!move) {
-        console.warn('Некорректный ход линии:', op.moves[j]);
+        console.warn('Некорректный ход линии:', op.moves[j], op.eco, op.nameEn);
         break;
       }
       var san = C.toSAN(game, move);
@@ -175,11 +300,43 @@
     clearSelection(false);
 
     renderList();
+    renderPagination();
     renderOpeningHead();
     renderBoard();
     renderMoves();
     renderStatus();
     updateControls();
+    requestAnimationFrame(scrollActiveIntoView);
+  }
+
+  function goToPage(page) {
+    var pages = pageCount();
+    var next = Math.max(0, Math.min(pages - 1, page));
+    if (next === ui.page) return;
+    ui.page = next;
+    renderList();
+    renderPagination();
+    el.openingList.scrollTop = 0;
+  }
+
+  function setVolume(volume) {
+    if (ui.volume === volume) return;
+    clearTimeout(ui.searchTimer);
+    ui.volume = volume;
+    ui.page = 0;
+    renderVolumeButtons();
+    renderList();
+    renderPagination();
+    el.openingList.scrollTop = 0;
+  }
+
+  function applySearch() {
+    ui.query = el.search.value;
+    ui.page = 0;
+    el.searchClear.hidden = !ui.query;
+    renderList();
+    renderPagination();
+    el.openingList.scrollTop = 0;
   }
 
   function setPly(index) {
@@ -527,21 +684,75 @@
 
   function resetLine() {
     stopPlay();
-    if (ui.activeId) {
-      loadOpening(ui.activeId);
-    } else {
-      loadOpening(OPENINGS[ui.side][0].id);
-    }
+    var target = ui.activeId || (ui.all[0] && ui.all[0].id);
+    if (target) selectOpening(target);
   }
 
-  function setSide(side) {
-    if (side !== 'white' && side !== 'black') return;
-    if (ui.side === side && ui.activeId) return;
-    ui.side = side;
-    ui.activeId = null;
-    stopPlay();
-    renderTabs();
-    loadOpening(OPENINGS[side][0].id);
+  function loadOpeningsData() {
+    return new Promise(function (resolve, reject) {
+      function fallbackToScript() {
+        if (globalThis.OPENINGS_DATA) {
+          resolve(globalThis.OPENINGS_DATA);
+          return;
+        }
+        var script = document.createElement('script');
+        script.src = 'openings-data.js';
+        script.onload = function () {
+          if (globalThis.OPENINGS_DATA) resolve(globalThis.OPENINGS_DATA);
+          else reject(new Error('openings-data.js did not provide OPENINGS_DATA'));
+        };
+        script.onerror = function () {
+          reject(new Error('Не удалось загрузить openings-data.js'));
+        };
+        document.head.appendChild(script);
+      }
+
+      if (location.protocol === 'file:') {
+        fallbackToScript();
+        return;
+      }
+
+      fetch('openings.json', { cache: 'no-cache' })
+        .then(function (response) {
+          if (!response.ok) throw new Error('HTTP ' + response.status);
+          return response.json();
+        })
+        .then(resolve)
+        .catch(fallbackToScript);
+    });
+  }
+
+  function startWithData(data) {
+    var list = (data && data.openings) || [];
+    if (!list.length) throw new Error('Пустая база дебютов');
+
+    ui.all = list;
+    ui.dataReady = true;
+
+    var initial = null;
+    for (var i = 0; i < ui.all.length; i++) {
+      if (ui.all[i].nameEn === 'Italian Game') {
+        initial = ui.all[i];
+        break;
+      }
+    }
+    if (!initial) initial = ui.all[0];
+
+    ui.page = Math.floor(ui.all.indexOf(initial) / PER_PAGE);
+    selectOpening(initial.id);
+    el.openingList.scrollTop = 0;
+  }
+
+  function showDataError(error) {
+    console.error(error);
+    el.resultCount.textContent = 'База недоступна';
+    el.pageInfo.textContent = '';
+    el.pageLabel.textContent = '—';
+    el.openingList.innerHTML = '<p class="empty-list">Не удалось загрузить openings.json. Проверьте, что файл лежит рядом с index.html, и обновите страницу.</p>';
+    el.openingName.textContent = 'База недоступна';
+    el.openingIdea.textContent = 'Файл openings.json не загрузился. Откройте сайт через локальный сервер или проверьте файлы проекта.';
+    el.prevPage.disabled = true;
+    el.nextPage.disabled = true;
   }
 
   function bindEvents() {
@@ -551,11 +762,33 @@
       handleSquareClick(Number(cell.dataset.idx));
     });
 
-    el.tabs.forEach(function (tab) {
-      tab.addEventListener('click', function () {
-        setSide(tab.dataset.side);
+    el.search.addEventListener('input', function () {
+      ui.query = el.search.value;
+      el.searchClear.hidden = !ui.query;
+      clearTimeout(ui.searchTimer);
+      ui.searchTimer = setTimeout(applySearch, 170);
+    });
+
+    el.search.addEventListener('search', function () {
+      clearTimeout(ui.searchTimer);
+      applySearch();
+    });
+
+    el.searchClear.addEventListener('click', function () {
+      el.search.value = '';
+      clearTimeout(ui.searchTimer);
+      applySearch();
+      el.search.focus();
+    });
+
+    el.volumeButtons.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        setVolume(btn.dataset.volume);
       });
     });
+
+    el.prevPage.addEventListener('click', function () { goToPage(ui.page - 1); });
+    el.nextPage.addEventListener('click', function () { goToPage(ui.page + 1); });
 
     el.moveList.addEventListener('click', function (event) {
       var btn = event.target.closest ? event.target.closest('.move-btn') : null;
@@ -588,6 +821,17 @@
 
     document.addEventListener('keydown', function (event) {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
+
+      var target = event.target;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+        if (event.key === 'Escape' && target === el.search) {
+          el.search.value = '';
+          applySearch();
+          el.search.blur();
+        }
+        return;
+      }
+
       if (el.promoOverlay && !el.promoOverlay.hidden) {
         if (event.key === 'Escape') {
           hidePromotion();
@@ -611,18 +855,28 @@
       } else if (event.key === 'f' || event.key === 'F' || event.key === '\u0430' || event.key === '\u0410') {
         ui.flipped = !ui.flipped;
         renderBoard();
+      } else if (event.key === '/') {
+        event.preventDefault();
+        el.search.focus();
       }
     });
 
     window.addEventListener('beforeunload', function () {
       if (ui.timer) clearInterval(ui.timer);
+      if (ui.searchTimer) clearTimeout(ui.searchTimer);
     });
   }
 
   function init() {
     bindEvents();
-    renderTabs();
-    loadOpening(OPENINGS.white[0].id);
+    renderVolumeButtons();
+    renderBoard();
+    renderStatus();
+    updateControls();
+
+    loadOpeningsData()
+      .then(startWithData)
+      .catch(showDataError);
   }
 
   if (document.readyState === 'loading') {
