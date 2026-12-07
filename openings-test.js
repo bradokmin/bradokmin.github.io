@@ -1,5 +1,5 @@
-﻿require('../js/chess.js');
-require('../js/openings.js');
+﻿require('../chess.js');
+require('../openings.js');
 const C = globalThis.ChessCore;
 let fail = 0;
 for (const side of ['white','black']) {

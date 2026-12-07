@@ -1,4 +1,4 @@
-require('../js/chess.js');
+require('../chess.js');
 const C = globalThis.ChessCore;
 
 function test(name, actual, expected) {
