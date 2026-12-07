@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Дебютная лаборатория — 10 популярных дебютов</title>
+  <meta name="description" content="Интерактивная шахматная доска и 10 самых популярных дебютов за белых и чёрных.">
+  <meta name="theme-color" content="#0b0e12">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0e12'/%3E%3Ctext x='32' y='47' font-size='42' text-anchor='middle' fill='%23d8a657'%3E%E2%99%9E%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="page">
+    <header class="hero">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">&#9822;</div>
+        <div>
+          <p class="eyebrow">Интерактивная шахматная доска</p>
+          <h1>Дебютная лаборатория</h1>
+        </div>
+      </div>
+      <p class="hero-note">10 самых популярных дебютов за белых и чёрных. Выбирайте линию, листайте ходы или играйте прямо на доске.</p>
+    </header>
+
+    <main class="layout">
+      <aside class="openings-panel" aria-label="Список дебютов">
+        <div class="tabs" role="tablist" aria-label="Сторона">
+          <button class="tab is-active" id="tabWhite" type="button" role="tab" aria-selected="true" aria-controls="openingList" data-side="white">За белых</button>
+          <button class="tab" id="tabBlack" type="button" role="tab" aria-selected="false" aria-controls="openingList" data-side="black">За чёрных</button>
+        </div>
+
+        <div class="opening-list" id="openingList" role="tabpanel"></div>
+
+        <p class="legend">Подборка отражает условную популярность на онлайн-платформах и в турнирной практике. Порядок зависит от уровня игроков.</p>
+      </aside>
+
+      <section class="workspace">
+        <div class="board-column">
+          <div class="board-frame">
+            <div class="board" id="board" role="grid" aria-label="Шахматная доска"></div>
+
+            <div class="promo-overlay" id="promoOverlay" hidden>
+              <div class="promo-card" role="dialog" aria-label="Выберите фигуру для превращения">
+                <p class="promo-title">Превращение пешки</p>
+                <div class="promo-choices" id="promoChoices"></div>
+                <button class="promo-cancel" type="button" id="promoCancel">Отмена</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="status-bar">
+            <span class="status-dot" id="statusDot" data-tone="normal"></span>
+            <span class="status-text" id="statusText" aria-live="polite">Ход белых</span>
+            <span class="status-ply" id="statusPly"></span>
+          </div>
+
+          <div class="controls" aria-label="Управление просмотром">
+            <div class="control-group">
+              <button class="control-btn" type="button" id="btnFirst" title="В начало (Home)" aria-label="В начало">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h2.2v14H5zM20 5.6v12.8L8.6 12z"/></svg>
+              </button>
+              <button class="control-btn" type="button" id="btnPrev" title="Назад (←)" aria-label="Назад">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 5.2v13.6L5 12z"/></svg>
+              </button>
+              <button class="control-btn is-play" type="button" id="btnPlay" title="Проиграть линию" aria-label="Проиграть линию">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 4.5v15L20 12z"/></svg>
+              </button>
+              <button class="control-btn" type="button" id="btnNext" title="Вперёд (→)" aria-label="Вперёд">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 5.2v13.6L19 12z"/></svg>
+              </button>
+              <button class="control-btn" type="button" id="btnLast" title="В конец (End)" aria-label="В конец">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.8 5H19v14h-2.2zM4 5.6v12.8L15.4 12z"/></svg>
+              </button>
+            </div>
+
+            <div class="control-group">
+              <button class="control-btn wide" type="button" id="btnFlip" title="Перевернуть доску (F)" aria-label="Перевернуть доску">
+                <span class="control-glyph" aria-hidden="true">&#8645;</span>
+                <span>Перевернуть</span>
+              </button>
+              <button class="control-btn wide" type="button" id="btnReset" title="Вернуть загруженную линию" aria-label="Сбросить линию">
+                <span class="control-glyph" aria-hidden="true">&#8634;</span>
+                <span>Сброс</span>
+              </button>
+            </div>
+          </div>
+
+          <p class="board-hint">Фигуры можно двигать: клик по фигуре, затем по подсвеченному полю. Стрелки листают партию, F переворачивает доску.</p>
+        </div>
+
+        <div class="info-column">
+          <div class="opening-head">
+            <p class="eyebrow" id="openingSide">Дебют за белых</p>
+            <h2 id="openingName">Итальянская партия</h2>
+            <div class="meta">
+              <span class="chip" id="openingEco">C50</span>
+              <span class="chip ghost" id="openingKey">1.e4</span>
+            </div>
+            <p class="idea" id="openingIdea"></p>
+          </div>
+
+          <div class="moves-block">
+            <div class="block-head">
+              <h3>Ходы</h3>
+              <button class="text-btn" type="button" id="btnStartLine">К началу линии</button>
+            </div>
+            <div class="move-scroll" id="moveScroll">
+              <div class="move-list" id="moveList"></div>
+            </div>
+          </div>
+
+          <p class="hint">Подсказка: после загрузки дебюта доска стоит на последнем ходе линии. Нажмите «проиграть», чтобы посмотреть партию по ходам.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>Дебютная лаборатория</span>
+      <span class="footer-sep" aria-hidden="true"></span>
+      <span>Правила, превращение и шах считаются движком в браузере</span>
+    </footer>
+  </div>
+
+  <script src="js/chess.js"></script>
+  <script src="js/openings.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
